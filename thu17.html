@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Mô Phỏng: Hiện Tượng Hướng Sáng (Bài 32 - KHTN 7)</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+            background-color: #1e1e24;
+            color: #ffffff; margin: 0; padding: 15px 20px;
+            overscroll-behavior: none;
+            min-height: 100vh;
+            box-sizing: border-box;
+        }
+        .header { text-align: center; margin-bottom: 20px; }
+        h1 { color: #FFCA28; margin: 0 0 5px 0; font-size: 24px; text-transform: uppercase; letter-spacing: 1px; }
+        p.subtitle { color: #AEEA00; font-size: 16px; margin: 0 0 5px 0; }
+        p.instruction { color: #B0BEC5; font-size: 13px; margin: 2px 0; font-style: italic; }
+        
+        /* --- BỐ CỤC CHIA 2 CỘT TỐI ƯU KHÔNG GIAN --- */
+        .main-layout {
+            display: flex;
+            flex-direction: row;
+            align-items: flex-start;
+            justify-content: center;
+            gap: 25px; 
+            width: 100%;
+            max-width: 900px; 
+        }
+
+        .simulation-container {
+            position: relative; background: #2c2c35; border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5), inset 0 0 30px rgba(0,0,0,0.3);
+            border: 3px solid #546E7A;
+            touch-action: none; 
+            overflow: hidden;
+            width: 100%;
+            max-width: 500px; 
+            flex: 0 0 auto; 
+        }
+        
+        svg {
+            width: 100%;
+            height: auto;
+            display: block;
+        }
+
+        /* --- CỘT BÊN PHẢI (NÚT VÀ KẾT QUẢ) --- */
+        .result-container {
+            flex: 1; 
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            max-width: 350px; 
+        }
+        
+        /* CSS dùng chung cho 2 nút chính */
+        #btnResult, #btnConclusion {
+            background-color: #FFCA28;
+            color: #1e1e24;
+            border: none;
+            padding: 12px 20px;
+            font-size: 16px;
+            font-weight: bold;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+            width: 100%; 
+            margin-bottom: 10px;
+        }
+        #btnResult:hover, #btnConclusion:hover {
+            background-color: #FFB300;
+            transform: translateY(-2px);
+        }
+
+        /* CSS cho nút Video thực tế */
+        .video-btn {
+            background-color: #4DB6AC;
+            color: #1e1e24;
+            border: none;
+            padding: 10px;
+            font-size: 14px;
+            font-weight: bold;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            width: 100%;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+        .video-btn:hover {
+            background-color: #26A69A;
+            transform: translateY(-2px);
+        }
+        .video-btn.active {
+            background-color: #00897B;
+            color: white;
+            box-shadow: inset 0 3px 5px rgba(0,0,0,0.3);
+            transform: translateY(1px);
+        }
+        
+        /* CSS cho hộp text */
+        #resultText, #conclusionText {
+            margin-top: 5px;
+            margin-bottom: 20px;
+            padding: 18px;
+            background-color: #2c2c35;
+            border-left: 5px solid #00E676;
+            border-radius: 8px;
+            color: #e0e0e0;
+            font-size: 15px;
+            line-height: 1.6;
+            text-align: justify;
+            display: none; 
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+            animation: fadeIn 0.4s ease-out;
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @media (max-width: 850px) {
+            .main-layout { flex-direction: column; align-items: center; }
+            .result-container { max-width: 500px; margin-top: 10px; }
+        }
+
+        .flow-line {
+            fill: none; stroke-linecap: round;
+            animation: dashFlow 0.8s linear infinite;
+        }
+        .flow-light { stroke: #FFEB3B; stroke-width: 4.5; stroke-dasharray: 12, 18; opacity: 0.9; filter: drop-shadow(0 0 4px #FFCA28); }
+        .flow-hormone { stroke: #00E676; stroke-width: 5; stroke-dasharray: 10, 16; filter: drop-shadow(0 0 4px #00C853); }
+
+        @keyframes dashFlow {
+            from { stroke-dashoffset: 30; }
+            to { stroke-dashoffset: 0; }
+        }
+
+        #sunGroup { cursor: grab; }
+        #sunGroup:active { cursor: grabbing; }
+        .box-label { font-family: 'Arial', sans-serif; font-size: 20px; font-weight: bold; fill: #546E7A; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>Bài 32: Cảm ứng ở sinh vật</h1>
+        <p class="subtitle">Thí nghiệm ảo: Chứng minh tính hướng sáng</p>
+        <p class="subtitle">(Tiến hành thí nghiệm : Giáo viên/học sinh nhấn giữ và kéo Mặt trời để thay đổi hướng chiếu sáng</p>
+        <p class="subtitle">Theo dõi hiện tượng thay đổi tư thế phát triển của cây ở lỗ A, B, C)</p>
+        <p class="instruction">(Mũi tên vàng hướng xuống chỉ hướng ánh sáng | Mũi tên xanh lá hướng lên chỉ phía cây hướng về ánh sáng)</p>
+    </div>
+
+    <div class="main-layout">
+        
+        <div class="simulation-container">
+            <svg id="simArea" viewBox="0 0 600 550">
+                <defs>
+                    <filter id="glowSun" x="-50%" y="-50%" width="200%" height="200%">
+                        <feGaussianBlur stdDeviation="15" result="blur1" />
+                        <feGaussianBlur stdDeviation="25" result="blur2" />
+                        <feMerge>
+                            <feMergeNode in="blur2" />
+                            <feMergeNode in="blur1" />
+                            <feMergeNode in="SourceGraphic" />
+                        </feMerge>
+                    </filter>
+
+                    <marker id="arrowLight" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                        <path d="M 0 0 L 10 5 L 0 10 z" fill="#FFEB3B" />
+                    </marker>
+                    <marker id="arrowHormone" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                        <path d="M 0 0 L 10 5 L 0 10 z" fill="#00E676" />
+                    </marker>
+                </defs>
+
+                <path d="M 50 500 L 50 120 M 50 60 L 220 60 M 380 60 L 550 60 M 550 120 L 550 500 M 50 500 L 550 500" 
+                      fill="none" stroke="#78909C" stroke-width="8" stroke-linecap="round"/>
+                
+                <text x="35" y="95" class="box-label">Lỗ A</text>
+                <text x="280" y="40" class="box-label">Lỗ B</text>
+                <text x="515" y="95" class="box-label">Lỗ C</text>
+
+                <polygon id="bgLight" points="300,80 180,450 420,450" fill="#FFF59D" opacity="0.15" />
+
+                <g id="particleSystem"></g>
+
+                <path id="pathLight" class="flow-line flow-light" marker-end="url(#arrowLight)"/>
+                <path id="pathHormone" class="flow-line flow-hormone" marker-end="url(#arrowHormone)"/>
+
+                <g id="potGroup">
+                    <path d="M 230 440 L 370 440 L 345 530 L 255 530 Z" fill="#5D4037" />
+                    <rect x="215" y="420" width="170" height="20" fill="#3E2723" rx="6" />
+                    <ellipse cx="300" cy="420" rx="75" ry="8" fill="#271410" />
+                </g>
+
+                <path id="stem" fill="none" stroke="#689F38" stroke-width="16" stroke-linecap="round" />
+
+                <g id="plantTop">
+                    <path d="M 0 0 C -20 10, -30 15, -45 5" fill="none" stroke="#558B2F" stroke-width="4"/>
+                    <path d="M 0 0 C 20 10, 30 15, 45 5" fill="none" stroke="#558B2F" stroke-width="4"/>
+                    <path d="M -45 5 C -70 -10, -90 15, -100 5 C -90 -25, -60 -15, -45 5" fill="#33691E"/>
+                    <path d="M 45 5 C 70 -10, 90 15, 100 5 C 90 -25, 60 -15, 45 5" fill="#558B2F"/>
+                    <path d="M 0 0 C -25 -20, -35 -5, -40 -35 C -20 -40, -10 -25, 0 0" fill="#7CB342"/>
+                    <path d="M 0 0 C 25 -20, 35 -5, 40 -35 C 20 -40, 10 -25, 0 0" fill="#8BC34A"/>
+                    <path d="M 0 0 Q -15 -45 0 -65 Q 15 -45 0 0" fill="#9CCC65"/>
+                </g>
+
+                <g id="sunGroup" transform="translate(300, 80)">
+                    <circle cx="0" cy="0" r="45" fill="#FFF59D" filter="url(#glowSun)"/>
+                    <circle cx="0" cy="0" r="25" fill="#FFC107"/>
+                </g>
+            </svg>
+        </div>
+
+        <div class="result-container">
+            <button id="btnResult">Xem kết quả thí nghiệm</button>
+            <div id="resultText">
+                Cây ở vị trí A và C do ánh sáng chiếu từ 1 phía nên ngọn cây cong về phía có nguồn sáng chiếu vào.<br><br>
+                Cây hộp B, ánh sáng được chiếu thẳng khiến các phía ngọn cây đều nhận ánh sáng nên cây vẫn mọc thẳng.
+            </div>
+
+            <button id="btnConclusion">Xem Kết luận</button>
+            <div id="conclusionText">
+                <span style="color: #FFCA28; font-weight: bold;">Kết luận tính hướng sáng:</span><br>
+                Cây luôn hướng về phía có ánh sáng tác nhân kích thích từ môi trường là ánh sáng, lúc này cây cảm ứng hướng về phía nơi có nhiều ánh sáng tại nơi nó tiếp kích thích. Phản ứng này giúp cây có thể hấp thu được ánh sáng để tiến hành quang hợp, nếu không có cảm ứng này thì cây không có ánh sáng để quang hợp dẫn đến cây còi cọc dần và chết đi. Từ đó, chứng minh được sự sinh trưởng và phát triển của cây luôn hướng về nơi có nguồn sáng.
+            </div>
+
+            <div style="width: 100%; margin-top: 10px; border-top: 1px dashed #546E7A; padding-top: 15px;">
+                <p style="text-align: center; color: #AEEA00; font-weight: bold; margin-bottom: 15px; font-size: 15px;">Quan sát quá trình cảm ứng tính hướng sáng ở thực vật trong thực tế</p>
+                <p style="text-align: center; color: #ffffff; font-weight: thin; margin-bottom: 14px; font-size: 14px;">Đa số thực vật diễn ra chậm, khó nhận thấy. Để quan sát được quá trình này ta xem video tua nhanh về quá trình cảm ứng tính hướng sáng của cây</p>
+                
+                <div style="margin-bottom: 15px;">
+                    <button id="btnVideo" class="video-btn">Xem Video Thực Tế</button>
+                </div>
+                
+                <div id="videoContainer" style="display: none; background: #000; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 10px rgba(0,0,0,0.5);">
+                    <video id="actualVideo" width="100%" controls>
+                        <source id="videoSource" src="" type="video/mp4">
+                        Trình duyệt của bạn không hỗ trợ thẻ video.
+                    </video>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        const svg = document.getElementById('simArea');
+        const sun = document.getElementById('sunGroup');
+        const stem = document.getElementById('stem');
+        const plantTop = document.getElementById('plantTop');
+        const pathLight = document.getElementById('pathLight');
+        const pathHormone = document.getElementById('pathHormone');
+        const bgLight = document.getElementById('bgLight');
+        const particleSystem = document.getElementById('particleSystem');
+
+        let sunX = 300;
+        let sunY = 80;
+        let isDragging = false;
+
+        const baseX = 300;
+        const baseY = 420;
+
+        const particles = [];
+        const numParticles = 40;
+        for (let i = 0; i < numParticles; i++) {
+            let circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+            circle.setAttribute("r", Math.random() * 3 + 1.5);
+            circle.setAttribute("fill", Math.random() > 0.5 ? "#FFF59D" : "#FFFFFF");
+            circle.setAttribute("opacity", "0");
+            particleSystem.appendChild(circle);
+            
+            particles.push({
+                el: circle,
+                progress: Math.random(),
+                speed: Math.random() * 0.015 + 0.01,
+                spread: (Math.random() - 0.5) * 120
+            });
+        }
+
+        function animate() {
+            let dx = sunX - baseX;
+            let bendFactor = Math.max(-160, Math.min(160, dx * 0.55)); 
+            
+            let targetX = baseX + bendFactor; 
+            let targetY = 220 + Math.abs(bendFactor) * 0.25; 
+            let cpX = baseX + bendFactor * 0.4; 
+            let cpY = 320; 
+
+            stem.setAttribute('d', `M ${baseX} ${baseY} Q ${cpX} ${cpY} ${targetX} ${targetY}`);
+            let angleRad = Math.atan2(targetY - cpY, targetX - cpX);
+            let angleDeg = (angleRad * 180 / Math.PI) + 90;
+            plantTop.setAttribute('transform', `translate(${targetX}, ${targetY}) rotate(${angleDeg})`);
+
+            let distLightX = targetX - sunX;
+            let distLightY = targetY - sunY;
+            
+            let lightStartX = sunX + distLightX * 0.20;
+            let lightStartY = sunY + distLightY * 0.20;
+            let lightEndX = sunX + distLightX * 0.70;
+            let lightEndY = sunY + distLightY * 0.70;
+            
+            pathLight.setAttribute('d', `M ${lightStartX} ${lightStartY} L ${lightEndX} ${lightEndY}`);
+            
+            if (Math.abs(dx) < 20) {
+                let growStartX = baseX + 30; 
+                let growStartY = baseY - 60; 
+                let growTargetX = targetX + 30;
+                let growTargetY = targetY + 40; 
+                pathHormone.setAttribute('d', `M ${growStartX} ${growStartY} L ${growTargetX} ${growTargetY}`);
+            } else {
+                let isSunLeft = sunX < baseX;
+                let offsetSide = isSunLeft ? 45 : -45; 
+                let growStartX = baseX + offsetSide;
+                let growStartY = baseY - 40; 
+                let growCpX = cpX + offsetSide * 1.8; 
+                let growCpY = cpY + 10;
+                let growTargetX = targetX + offsetSide * 0.8;
+                let growTargetY = targetY + 50; 
+
+                pathHormone.setAttribute('d', `M ${growStartX} ${growStartY} Q ${growCpX} ${growCpY} ${growTargetX} ${growTargetY}`);
+            }
+
+            bgLight.setAttribute('points', `${sunX},${sunY} ${baseX - 80},420 ${baseX + 80},420`);
+
+            particles.forEach(p => {
+                p.progress += p.speed;
+                if (p.progress > 1) {
+                    p.progress = 0;
+                    p.spread = (Math.random() - 0.5) * (90 + Math.abs(dx)*0.3);
+                }
+                let currentX = sunX + distLightX * p.progress + (p.spread * p.progress);
+                let currentY = sunY + distLightY * p.progress;
+                
+                p.el.setAttribute("cx", currentX);
+                p.el.setAttribute("cy", currentY);
+                p.el.setAttribute("opacity", Math.sin(p.progress * Math.PI) * 0.8);
+            });
+
+            requestAnimationFrame(animate);
+        }
+
+        function getMousePos(evt) {
+            const CTM = svg.getScreenCTM();
+            return {
+                x: (evt.clientX - CTM.e) / CTM.a,
+                y: (evt.clientY - CTM.f) / CTM.d
+            };
+        }
+
+        sun.addEventListener('pointerdown', (evt) => {
+            isDragging = true;
+            sun.setPointerCapture(evt.pointerId);
+        });
+
+        svg.addEventListener('pointermove', (evt) => {
+            if (!isDragging) return;
+            evt.preventDefault();
+            let pos = getMousePos(evt);
+            
+            sunX = Math.max(40, Math.min(560, pos.x));
+            sunY = Math.max(30, Math.min(200, pos.y));
+            
+            sun.setAttribute('transform', `translate(${sunX}, ${sunY})`);
+        });
+
+        const endDrag = (evt) => {
+            isDragging = false;
+            sun.releasePointerCapture(evt.pointerId);
+        };
+
+        window.addEventListener('pointerup', endDrag);
+        window.addEventListener('pointercancel', endDrag);
+
+        // --- CÁC NÚT ĐÓNG / MỞ ---
+        const btnResult = document.getElementById('btnResult');
+        const resultText = document.getElementById('resultText');
+
+        btnResult.addEventListener('click', () => {
+            if (resultText.style.display === 'none' || resultText.style.display === '') {
+                resultText.style.display = 'block';
+                btnResult.textContent = 'Ẩn kết quả thí nghiệm'; 
+                btnResult.style.backgroundColor = '#9E9E9E'; 
+            } else {
+                resultText.style.display = 'none';
+                btnResult.textContent = 'Xem kết quả thí nghiệm'; 
+                btnResult.style.backgroundColor = '#FFCA28'; 
+            }
+        });
+
+        const btnConclusion = document.getElementById('btnConclusion');
+        const conclusionText = document.getElementById('conclusionText');
+
+        btnConclusion.addEventListener('click', () => {
+            if (conclusionText.style.display === 'none' || conclusionText.style.display === '') {
+                conclusionText.style.display = 'block';
+                btnConclusion.textContent = 'Ẩn Kết luận'; 
+                btnConclusion.style.backgroundColor = '#9E9E9E'; 
+            } else {
+                conclusionText.style.display = 'none';
+                btnConclusion.textContent = 'Xem Kết luận'; 
+                btnConclusion.style.backgroundColor = '#FFCA28'; 
+            }
+        });
+
+        // --- XỬ LÝ PHÁT 1 VIDEO THỰC TẾ ---
+        const btnVideo = document.getElementById('btnVideo');
+        const videoContainer = document.getElementById('videoContainer');
+        const actualVideo = document.getElementById('actualVideo');
+        const videoSource = document.getElementById('videoSource');
+
+        // => HƯỚNG DẪN: SỬA TÊN FILE VIDEO CỦA CÔ VÀO TRONG NGOẶC KÉP DƯỚI ĐÂY
+        const linkVideo = "video-tinhhuongsang.mp4"; // Thay bằng tên file video (vd: "video.mp4")
+
+        btnVideo.addEventListener('click', () => {
+            // Nếu video đang mở thì đóng lại
+            if (videoContainer.style.display === 'block') {
+                videoContainer.style.display = 'none';
+                actualVideo.pause(); // Dừng tiếng/hình
+                btnVideo.classList.remove('active');
+                btnVideo.textContent = 'Xem Video Thực Tế';
+            } else {
+                // Nếu video đang đóng thì mở lên
+                videoContainer.style.display = 'block';
+                videoSource.src = linkVideo;
+                actualVideo.load();
+                actualVideo.play();
+                btnVideo.classList.add('active');
+                btnVideo.textContent = 'Ẩn Video';
+            }
+        });
+
+        animate();
+    </script>
+</body>
+</html>
